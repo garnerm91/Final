@@ -1,0 +1,14 @@
+# VS Code
+.vscode/
+
+# Java compiled files
+*.class
+out/
+target/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+build/
