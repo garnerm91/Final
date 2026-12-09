@@ -1,12 +1,8 @@
 package dmm;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
 import java.util.Scanner;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.util.Random;
+
 
 public class Main {
     // define colors
@@ -15,6 +11,9 @@ public class Main {
     static final String GREEN = "\u001B[32m";
     static final String cyan = "\u001B[36m";
     static final String BOLD = "\u001B[1m";
+    //define other statics
+    static final int port = 5025; // default port for the Keysight 34461A DMM
+
 
     /**
      * @param args
@@ -30,7 +29,7 @@ public class Main {
             newLine();
             println(RESET, "Main menu:");
             println(RESET, "1. Simulate Measurement");
-            println(RESET, "2. Hardware Measurement Placeholder");
+            println(RESET, "2. Hardware Measurement");
             println(RESET, "3. About");
             println(RESET, "4. Exit");
             println(RESET, "Enter your choice (1-4): ");
@@ -41,15 +40,27 @@ public class Main {
             int choice = scanner.nextInt();
             switch (choice) {
                 case 1:
-                    // Call the simulation method
-                    simulateMeas();
+                    // Call the methodes frome the sim class. passing the filename to allow this to change.
+                    if (Sim.createMeas("measurement_data.txt")) {
+                        Sim.readMeas("measurement_data.txt");
+                    } else {
+                        println(RED, "Failed to create or read the measurement data file.");
+                    }
                     break;
                 case 2:
-                    // Call the hardware measurement placeholder method
-                    System.out.println("Hardware Measurement Placeholder...");
+                    println(RESET, "enter the IP address of the instrument");
+                    while (true) {
+                        String ip = scanner.next();
+                        if (isvalidv4(ip)) {
+                            realMeas(port, ip); // port is defined by the instrument This is in the main class and calls the realMeas method below
+                            break;
+                        } else {
+                            println(RED, "Invalid IP address format. Please enter a valid IPv4 address:");
+                        }
+                    }
                     break;
                 case 3:
-                    About.show();
+                    About.show(); // this is in the about class and uses the show method
                     break;
                 case 4:
                     exit = true;
@@ -64,56 +75,75 @@ public class Main {
     }
 
     // main functions
-    static void simulateMeas() {
-        // first check if the measurement data file exists
-        String filename = "measurement_data.txt";
-        File file = new File(filename);
-        if (file.exists()) {
-            println(GREEN, "Measurement data file found: " + filename);
-        } else {
-            println(RED, "Measurement data file not found. Creating a new file: " + filename);
-            try (FileWriter FW = new FileWriter(filename);
-                    BufferedWriter BW = new BufferedWriter(FW)) {
-                Random rand = new Random();
-                double measVal;
-                for (int i = 1; i <= 5; i++) {
-                    measVal = rand.nextDouble() * 100; // Generate a random measurement value between 0 and 100
-                    measVal = Math.round(measVal * 100.0) / 100.0; // Round to 2 decimal places to make it easier to
-                                                                   // read
-                    BW.write("Voltage : " + measVal + System.lineSeparator());
-                }
-                System.out.println("Default measurement data written to " + filename);
-                BW.close();
-                FW.close();
-            } catch (IOException e) {
-                System.out.println("Error creating or writing to the file: " + e.getMessage());
-                return;
+    static void realMeas(int port, String ip) {
+        keysight instrument = new keysight(); // this is in the intrument class and creates a new instance of the keysight class
+        try {
+            instrument.openCon(ip, port);// this is in the intrument class using the opencon method it opens the socket
+            println(GREEN, "Connection established with the instrument at " + ip + ":" + port);
+            String response = instrument.getIDN();
+            println(GREEN, "Instrument response: " + response);
+            if (instrument.correctDMM(response)) {
+                println(RESET, "Instrument model verified. measure volts, resistance or current?");
+            } else {
+                println(RED, "Instrument model mismatch. Expected: 34461A");
+            }
+        } catch (IOException e) {
+            println(RED, "Error: Unable to connect to the instrument at " + ip + ":" + port);
+            println(RED, "Exception message: " + e.getMessage());
+        } finally {
+            instrument.closeCon(); // this is in the intrument class using the closecon method it closes the socket
+        }
+    }
+    
+    // helper functions
+    // IP address validation method
+    static boolean isvalidv4(String ip){
+        if (ip == null || ip.isEmpty()) return false;
+        String[] parts = ip.split("\\.");
+        if (parts.length != 4) return false;
+        for (String part : parts) {
+            try {
+                int num = Integer.parseInt(part);
+                if (num < 0 || num > 255) return false;
+            } catch (NumberFormatException e) {
+                return false;
             }
         }
-        // Read and display the contents of the measurement data file
-        int sum = 0;
-        double max = Double.MIN_VALUE;
-        double min = Double.MAX_VALUE;
-        try (BufferedReader BR = new BufferedReader(new java.io.FileReader(filename))) {
-            String line;
-            System.out.println("Measurement Data:");
-            while ((line = BR.readLine()) != null) {
-                System.out.println(line);
-                String[] tokens = line.split(" ");
-                max = Math.max(max, Double.parseDouble(tokens[tokens.length - 1]));
-                min = Math.min(min, Double.parseDouble(tokens[tokens.length - 1]));
-                sum++;
+        return true;
+    }
+    //postive integer validation method
+    static int getPositiveIntegerInput(Scanner scanner) {
+        while (true) {
+            if (scanner.hasNextInt()) {
+                int input = scanner.nextInt();
+                if (input > 0) {
+                    return input;
+                } else {
+                    System.out.println("Please enter a positive integer:");
+                }
+            } else {
+                String word = scanner.next();
+                System.err.println(word + " is not an integer. Enter a valid positive integer:");
             }
-            println(GREEN, "Total measurements: " + sum);
-            println(RESET, "Maximum measurement value: " + max);
-            println(RESET, "Minimum measurement value: " + min);
-            BR.close();
-        } catch (IOException e) {
-            System.out.println("Error reading the file: " + e.getMessage());
+        }
+    }
+    //postive double validation method
+    static double getPositiveDoubleInput(Scanner scanner) {
+        while (true) {
+            if (scanner.hasNextDouble()) {
+                double input = scanner.nextDouble();
+                if (input > 0) {
+                    return input;
+                } else {
+                    System.out.println("Please enter a positive number:");
+                }
+            } else {
+                String word = scanner.next();
+                System.err.println(word + " is not a number. Enter a valid positive number:");
+            }
         }
     }
 
-    // boilerplate code
     static void println(String color, String text) {
         System.out.println(color + text + RESET);
     }
