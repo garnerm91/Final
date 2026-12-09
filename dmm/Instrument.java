@@ -63,6 +63,7 @@ class keysight extends Instrument { // my example of inheritance.
     }
 }
     class siminst extends Instrument { // my example for polymorhism used later
+     @Override 
       public void openCon(String host, int port) {
           System.out.println("Simulated instrument connection opened to " + host + ":" + port);
       }    

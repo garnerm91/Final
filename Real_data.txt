@@ -1,5 +1,1 @@
-Voltage : +9.71001843E+00
-Voltage : +9.71003020E+00
-Voltage : +9.71001942E+00
-Voltage : +9.71003057E+00
-Voltage : +9.71002808E+00
+Voltage : +9.71082918E+00
