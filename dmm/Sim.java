@@ -6,7 +6,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Random;
-
+// sim holds the methods for all file operations simulation or not
 public class Sim {
      static boolean createMeas(String filename) {
         // first check if the measurement data file exists
@@ -58,5 +58,19 @@ public class Sim {
             System.out.println("Error reading the file: " + e.getMessage());
         }
     }
+
+    static void saveMeas(String filename, String measString) {
+        File file = new File(filename);
+        try (FileWriter FW = new FileWriter(filename);
+                BufferedWriter BW = new BufferedWriter(FW)) {
+            BW.write(measString);
+            Main.println(Main.GREEN, "Measurements saved to " + filename);
+            BW.close();
+            FW.close();
+        } catch (IOException e) {
+            System.out.println("Error writing to the file: " + e.getMessage());
+        }
+    }
+
 
 }

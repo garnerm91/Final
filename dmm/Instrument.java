@@ -34,7 +34,8 @@ public class Instrument {
     }
 }
 // ref https://www.keysight.com/us/en/assets/9925-01339/programming-guides/DM34460-Series-DMM-Programming-Guide.pdf
-class keysight extends Instrument {
+class keysight extends Instrument { // my example of inheritance.
+
     public String getIDN() throws IOException {
         sendCommand("*IDN?");
         return readResponse();
@@ -51,15 +52,7 @@ class keysight extends Instrument {
         sendCommand("MEAS:RES?");
         return readResponse();
     }
-    public void setVolt(double value) throws IOException {
-        sendCommand("SOUR:VOLT " + value);
-    }
-    public void setCurr(double value) throws IOException {
-        sendCommand("SOUR:CURR " + value);
-    }
-    public void setRes(double value) throws IOException {
-        sendCommand("SOUR:RES " + value);
-    }
+
     public Boolean correctDMM(String response) {
         String[] parts = response.split(",");
         if (parts.length > 0 && parts[1].equals("34461A")) { // checks to makesure its right model
@@ -68,5 +61,10 @@ class keysight extends Instrument {
             return false;
         }
     }
-    
 }
+    class siminst extends Instrument { // my example for polymorhism used later
+      public void openCon(String host, int port) {
+          System.out.println("Simulated instrument connection opened to " + host + ":" + port);
+      }    
+}
+    

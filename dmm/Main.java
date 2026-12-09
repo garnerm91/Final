@@ -2,6 +2,7 @@ package dmm;
 
 import java.util.Scanner;
 import java.io.IOException;
+import java.lang.Thread;
 
 
 public class Main {
@@ -12,8 +13,8 @@ public class Main {
     static final String cyan = "\u001B[36m";
     static final String BOLD = "\u001B[1m";
     //define other statics
-    static final int port = 5025; // default port for the Keysight 34461A DMM
-
+    static final int port = 5025; // Keysight defined
+    static final int timeM = 1000; 
 
     /**
      * @param args
@@ -21,7 +22,7 @@ public class Main {
     public static void main(String[] args) {
         boolean exit = false;
         Scanner scanner = new Scanner(System.in);
-
+        Instrument siminst = new siminst(); // example of polymorphism, siminst is a subclass of Instrument, but we can use it as an Instrument
         println(cyan, "==================================================");
         println(BOLD + cyan, " Keysight 34461A DMM Measurement");
         println(cyan, "==================================================");
@@ -41,6 +42,11 @@ public class Main {
             switch (choice) {
                 case 1:
                     // Call the methodes frome the sim class. passing the filename to allow this to change.
+                   try {siminst.openCon("192.168.1.100", 5025);} 
+                   catch (IOException e) { 
+                    // do nothing its a sim so it will always work
+                   }
+                    // this is in the siminst class and uses the opencon method it opens the socket
                     if (Sim.createMeas("measurement_data.txt")) {
                         Sim.readMeas("measurement_data.txt");
                     } else {
@@ -52,7 +58,7 @@ public class Main {
                     while (true) {
                         String ip = scanner.next();
                         if (isvalidv4(ip)) {
-                            realMeas(port, ip); // port is defined by the instrument This is in the main class and calls the realMeas method below
+                            realMeas(port, ip, scanner); // port is defined by the instrument This is in the main class and calls the realMeas method below
                             break;
                         } else {
                             println(RED, "Invalid IP address format. Please enter a valid IPv4 address:");
@@ -75,15 +81,52 @@ public class Main {
     }
 
     // main functions
-    static void realMeas(int port, String ip) {
-        keysight instrument = new keysight(); // this is in the intrument class and creates a new instance of the keysight class
+    static void realMeas(int port, String ip, Scanner scanner) {
+        String measString = "";
+        keysight instrument = new keysight();
         try {
             instrument.openCon(ip, port);// this is in the intrument class using the opencon method it opens the socket
             println(GREEN, "Connection established with the instrument at " + ip + ":" + port);
             String response = instrument.getIDN();
             println(GREEN, "Instrument response: " + response);
             if (instrument.correctDMM(response)) {
-                println(RESET, "Instrument model verified. measure volts, resistance or current?");
+                println(RESET, "Instrument model verified. Enter a character to measure (V)olts, (R)esistance or (C)urrent?"); // really should be I for current but oh well
+                char Mtype = scanner.next().toUpperCase().charAt(0);
+                println(RESET, "Enter the number of measurements to take:");
+                int Mcount = getPositiveIntegerInput(scanner);
+                if (Mtype == 'V' || Mtype == 'R' || Mtype == 'C') {
+                    println(RESET, "Taking " + Mcount + " measurements...");
+                    for (int i = 0; i < Mcount; i++) {
+                        String measResponse = "";
+                        switch (Mtype) {
+                            case 'V':
+                                measResponse = instrument.MeasVolt();
+                                measString += "Voltage " + ": " + measResponse + System.lineSeparator();
+                                break;
+                            case 'R':
+                                measResponse = instrument.MeasRes();
+                                measString += "Resistance " + ": " + measResponse + System.lineSeparator();   
+                                break;
+                            case 'C':
+                                measResponse = instrument.MeasCurr();
+                                measString += "Current " + ": " + measResponse + System.lineSeparator();
+                                break;
+                        }
+                        
+                        println(GREEN, "Measurement " + (i + 1) + ": " + measResponse);
+                        try {
+                            Thread.sleep(timeM);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                   println(RESET, "Saving measurements to measurement_data.txt...");
+                    Sim.saveMeas("Real_data.txt", measString); // this is in the sim class and uses the saveMeas method
+                } else {
+                    println(RED, "Invalid measurement type. Please enter V, R, or C.");
+                }
+
             } else {
                 println(RED, "Instrument model mismatch. Expected: 34461A");
             }
